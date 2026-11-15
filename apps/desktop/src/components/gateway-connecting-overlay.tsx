@@ -21,6 +21,7 @@ const OVERLAY_OUT_MS = 500
 // Preview-only: how long to "connect" for, and the pause before replaying.
 const PREVIEW_CONNECT_MS = 3200
 const PREVIEW_REPLAY_MS = 1200
+const TEXT = 'CONNECTING'
 
 type Phase = 'live' | 'swarm-out' | 'overlay-out' | 'gone'
 

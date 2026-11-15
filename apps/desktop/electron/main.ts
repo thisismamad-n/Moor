@@ -3277,15 +3277,94 @@ function resolveGhBinary() {
 
 // ─── Self-update (git-pull against the running backend's moor root) ──────
 
-function readDesktopUpdateConfig(): { branch: string; branchExplicit: boolean } {
+function readDesktopUpdateConfig(): { branch: string; branchExplicit: boolean; pat?: string; repo?: string } {
   try {
-    const parsed: { branch?: unknown } | null = JSON.parse(fs.readFileSync(DESKTOP_UPDATE_CONFIG_PATH, 'utf8'))
+    const parsed: { branch?: unknown; pat?: unknown; repo?: unknown } | null = JSON.parse(fs.readFileSync(DESKTOP_UPDATE_CONFIG_PATH, 'utf8'))
     const branch: string = typeof parsed?.branch === 'string' ? parsed.branch.trim() : ''
+    const pat: string | undefined = typeof parsed?.pat === 'string' && parsed.pat.trim() ? parsed.pat.trim() : undefined
+    const repo: string | undefined = typeof parsed?.repo === 'string' && parsed.repo.trim() ? parsed.repo.trim() : undefined
 
-    return { branch: branch || DEFAULT_UPDATE_BRANCH, branchExplicit: branch.length > 0 }
+    return { branch: branch || DEFAULT_UPDATE_BRANCH, branchExplicit: branch.length > 0, pat, repo }
   } catch {
     return { branch: DEFAULT_UPDATE_BRANCH, branchExplicit: false }
   }
+}
+
+function writeDesktopUpdateConfig(cfg: { branch?: string; pat?: string; repo?: string }) {
+  try {
+    fs.mkdirSync(path.dirname(DESKTOP_UPDATE_CONFIG_PATH), { recursive: true })
+    writeFileAtomic(DESKTOP_UPDATE_CONFIG_PATH, JSON.stringify(cfg, null, 2))
+  } catch {
+    // ignore
+  }
+}
+
+async function verifyGitHubToken(
+  token: string,
+  repo?: string
+): Promise<{ ok: boolean; message?: string; login?: string; repoAccess?: boolean }> {
+  return new Promise(resolve => {
+    const headers: Record<string, string> = {
+      Accept: 'application/vnd.github+json',
+      'User-Agent': 'moor-desktop-update-check',
+      Authorization: `Bearer ${token}`
+    }
+
+    const req = https.get('https://api.github.com/user', { headers, timeout: 8000 }, res => {
+      const chunks: Buffer[] = []
+      res.on('data', chunk => chunks.push(chunk))
+      res.on('end', () => {
+        if (res.statusCode === 200) {
+          try {
+            const data = JSON.parse(Buffer.concat(chunks).toString('utf8'))
+            const login = (data.login as string) || 'authenticated-user'
+
+            if (repo && repo.includes('/')) {
+              const cleanRepo = repo.replace(/^https?:\/\/github\.com\//, '').replace(/\.git$/, '')
+              const repoReq = https.get(`https://api.github.com/repos/${cleanRepo}`, { headers, timeout: 8000 }, rRes => {
+                if (rRes.statusCode === 200) {
+                  resolve({
+                    ok: true,
+                    login,
+                    repoAccess: true,
+                    message: `Verified access for ${login} to ${cleanRepo}`
+                  })
+                } else {
+                  resolve({
+                    ok: false,
+                    login,
+                    repoAccess: false,
+                    message: `Authenticated as ${login}, but cannot access repository ${cleanRepo} (${rRes.statusCode})`
+                  })
+                }
+              })
+              repoReq.on('error', () => {
+                resolve({
+                  ok: false,
+                  login,
+                  message: `Authenticated as ${login}, but failed to verify repository access.`
+                })
+              })
+            } else {
+              resolve({ ok: true, login, message: `Verified access as ${login}` })
+            }
+          } catch {
+            resolve({ ok: true, message: 'Token authenticated successfully.' })
+          }
+        } else {
+          resolve({ ok: false, message: `Invalid GitHub token (HTTP ${res.statusCode})` })
+        }
+      })
+    })
+
+    req.on('error', err => {
+      resolve({ ok: false, message: `Verification failed: ${err.message}` })
+    })
+    req.on('timeout', () => {
+      req.destroy()
+      resolve({ ok: false, message: 'Verification timed out.' })
+    })
+  })
 }
 
 // Atomic file write: temp + rename (atomic on all platforms). Prevents
@@ -16922,6 +17001,47 @@ ipcMain.handle('moor:updates:channel:set', async (_event, name: unknown): Promis
   assertSourceUpdateChannel(INSTALL_STAMP)
 
   return resolveCheckoutUpdateStrategy().check({ force: true, setChannel: sourceChannelName(name) })
+})
+
+ipcMain.handle('moor:updates:token:get', async () => {
+  const cfg = readDesktopUpdateConfig()
+  return {
+    branch: cfg.branch,
+    repo: cfg.repo || '',
+    hasPat: Boolean(cfg.pat),
+    maskedPat: cfg.pat ? (cfg.pat.length > 8 ? `...${cfg.pat.slice(-4)}` : '••••••••') : ''
+  }
+})
+
+ipcMain.handle('moor:updates:token:set', async (_event, payload: { pat?: string; repo?: string }) => {
+  const current = readDesktopUpdateConfig()
+  const updated = {
+    ...current,
+    pat: typeof payload?.pat === 'string' ? payload.pat.trim() : current.pat,
+    repo: typeof payload?.repo === 'string' ? payload.repo.trim() : current.repo
+  }
+  if (payload?.pat === '') {
+    delete updated.pat
+  }
+  if (payload?.repo === '') {
+    delete updated.repo
+  }
+  writeDesktopUpdateConfig(updated)
+  return {
+    branch: updated.branch,
+    repo: updated.repo || '',
+    hasPat: Boolean(updated.pat),
+    maskedPat: updated.pat ? (updated.pat.length > 8 ? `...${updated.pat.slice(-4)}` : '••••••••') : ''
+  }
+})
+
+ipcMain.handle('moor:updates:token:verify', async (_event, customPat?: string) => {
+  const cfg = readDesktopUpdateConfig()
+  const tokenToTest = typeof customPat === 'string' && customPat.trim() ? customPat.trim() : (cfg.pat || '')
+  if (!tokenToTest) {
+    return { ok: false, message: 'No Personal Access Token provided.' }
+  }
+  return await verifyGitHubToken(tokenToTest, cfg.repo)
 })
 
 function resolveMoorVersion(scope: { connectionId?: string; profile?: string } = {}): Promise<string> {

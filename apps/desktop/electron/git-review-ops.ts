@@ -8,7 +8,6 @@ import { execFile } from 'node:child_process'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import { isGitEnvKey } from '@simple-git/argv-parser'
 import { simpleGit } from 'simple-git'
 
 import { resolveRequestedPathForIpc } from './hardening'
@@ -42,13 +41,14 @@ export const SIMPLE_GIT_ALLOWED_ENV = ['GIT_SSH_COMMAND', 'GIT_SSH', 'GIT_ASKPAS
 const SIMPLE_GIT_ALLOWED_ENV_UNSAFE = { allowUnsafeAskPass: true, allowUnsafeSshCommand: true }
 
 const ALLOWED_ENV_KEYS = new Set(SIMPLE_GIT_ALLOWED_ENV.map(key => key.toLowerCase()))
+const GUARDED_ENV_KEYS = new Set(['editor', 'visual', 'pager', 'prefix', 'ssh_askpass'])
 
 // Same test simple-git's environment guard applies, so the explicit env never
 // carries a key the guard would reject.
 function isGuardedGitEnvKey(key: string): boolean {
   const lower = key.toLowerCase().trim()
 
-  return lower.startsWith('git_') || isGitEnvKey(lower)
+  return lower.startsWith('git_') || GUARDED_ENV_KEYS.has(lower)
 }
 
 // Explicit env for the Windows no-console host tuple: the host script needs

@@ -339,7 +339,11 @@ function cachedScriptPath(moorHome, cacheKey) {
   return path.join(bootstrapCacheDir(moorHome), `install-${cacheKey}.${process.platform === 'win32' ? 'ps1' : 'sh'}`)
 }
 
-function downloadInstallScript(ref, destPath) {
+function downloadInstallScript(
+  ref: string,
+  destPath: string,
+  installStamp?: { repo?: string } | null
+): Promise<string> {
   // Fetch from GitHub raw at the install ref: the packaged SHA for a fresh
   // install, the branch for an existing checkout or a non-git fallback stamp
   // (never the all-zero placeholder, which is not a real GitHub commit).
@@ -440,7 +444,16 @@ async function resolveInstallScript({
   moorHome,
   emit,
   pinCommit = true,
-  _download = downloadInstallScript
+  _download = downloadInstallScript,
+  _bundled = null
+}: {
+  installStamp?: { commit?: string; branch?: string | null; repo?: string } | null
+  sourceRepoRoot?: string | null
+  moorHome: string
+  emit: (ev: { type: string; line?: string; [k: string]: unknown }) => void
+  pinCommit?: boolean
+  _download?: (ref: string, destPath: string, installStamp?: { repo?: string } | null) => Promise<string>
+  _bundled?: (() => string | null) | null
 }) {
   // 1. Dev shortcut: prefer a local checkout's installer so we can iterate
   //    without pushing. SOURCE_REPO_ROOT comes from main.ts (path.resolve
@@ -477,8 +490,10 @@ async function resolveInstallScript({
       (installRef.pinned ? '' : ' (unpinned branch)')
   })
 
-  await _download(installRef.ref, cached)
+  await _download(installRef.ref, cached, installStamp)
   emit({ type: 'log', line: `[bootstrap] saved to ${cached}` })
+
+  const resolvedCommit = installRef.pinned ? installRef.ref : null
 
   return { path: cached, source: 'download', commit: resolvedCommit, kind: installScriptKind() }
 }

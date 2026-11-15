@@ -759,6 +759,9 @@ declare global {
         apply: (opts?: DesktopUpdateApplyOptions) => Promise<DesktopUpdateApplyResult>
         /** Persist this source install's update channel and return the fresh check. */
         setChannel?: (name: 'main' | 'stable') => Promise<DesktopUpdateStatus>
+        getTokenConfig?: () => Promise<DesktopUpdateTokenConfig>
+        setTokenConfig?: (cfg: { pat?: string; repo?: string }) => Promise<DesktopUpdateTokenConfig>
+        verifyToken?: (customPat?: string) => Promise<DesktopUpdateTokenVerifyResult>
         onProgress: (callback: (payload: DesktopUpdateProgress) => void) => () => void
         /** Claim the pending packaged self-update run (null when none or already claimed). */
         takePendingRun?: () => Promise<UpdateRunReport | null>
@@ -883,6 +886,20 @@ export interface DesktopSyncReceipt {
     reason?: string
   }>
   feature_list?: string[] | null
+}
+
+export interface DesktopUpdateTokenConfig {
+  branch: string
+  repo: string
+  hasPat: boolean
+  maskedPat: string
+}
+
+export interface DesktopUpdateTokenVerifyResult {
+  ok: boolean
+  message?: string
+  login?: string
+  repoAccess?: boolean
 }
 
 export interface DesktopVersionInfo {

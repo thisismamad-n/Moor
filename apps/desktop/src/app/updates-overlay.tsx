@@ -30,7 +30,7 @@ import type {
 import { useI18n } from '@/i18n'
 import { writeClipboardText } from '@/lib/clipboard'
 import { buildCommitChangelog, type CommitGroup, formatFullChangelogText } from '@/lib/commit-changelog'
-import { AlertCircle, Check, Copy, ExternalLink, Terminal } from '@/lib/icons'
+import { AlertCircle, Check, Copy, ExternalLink, KeyRound, Terminal } from '@/lib/icons'
 import { resolveUpdateCopy, rollbackRelease, type UpdateTarget } from '@/lib/update-copy'
 import { fetchUpdateNoteItems, updateNotesSource, updateNotesUrl, updateReleaseTag } from '@/lib/update-notes'
 import { cn } from '@/lib/utils'
@@ -57,7 +57,8 @@ import {
   saveMoorTokenConfig,
   setUpdateOverlayOpen,
   sourceUpdateChannel,
-  type UpdateApplyState
+  type UpdateApplyState,
+  verifyMoorToken
 } from '@/store/updates'
 
 import { DiscontinuedNotice } from './retirement-view'

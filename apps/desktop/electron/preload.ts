@@ -716,6 +716,9 @@ contextBridge.exposeInMainWorld('moorDesktop', {
     check: opts => ipcRenderer.invoke('moor:updates:check', opts),
     apply: opts => ipcRenderer.invoke('moor:updates:apply', opts),
     setChannel: name => ipcRenderer.invoke('moor:updates:channel:set', name),
+    getTokenConfig: () => ipcRenderer.invoke('moor:updates:token:get'),
+    setTokenConfig: (payload: { pat?: string; repo?: string }) => ipcRenderer.invoke('moor:updates:token:set', payload),
+    verifyToken: (customPat?: string) => ipcRenderer.invoke('moor:updates:token:verify', customPat),
     onProgress: callback => {
       const listener = (_event, payload) => callback(payload)
       ipcRenderer.on('moor:updates:progress', listener)

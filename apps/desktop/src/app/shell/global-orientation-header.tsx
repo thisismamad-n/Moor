@@ -36,7 +36,7 @@ import {
 } from '@/lib/icons'
 import { useStoreSelector } from '@/lib/use-session-slice'
 import { cn } from '@/lib/utils'
-import { writeClipboardText } from '@/components/ui/copy-button'
+import { writeClipboardText } from '@/lib/clipboard'
 import {
   $fileBrowserOpen,
   $panesFlipped,
@@ -47,7 +47,8 @@ import {
 } from '@/store/layout'
 import { projectNameForCwd } from '@/store/projects'
 import { $connection, $sessions } from '@/store/session'
-import { $focusedSessionState, $focusedStoredSessionId } from '@/store/session-states'
+import { $focusedStoredSessionId } from '@/store/session-focus'
+import { $focusedSessionState } from '@/store/session-states'
 import { $subagentsBySession } from '@/store/subagents'
 
 export function GlobalOrientationHeader() {
